@@ -1,5 +1,8 @@
 from core.database import Base, engine
-from models import User
+import models
+
+_ = models.__all__
+
 
 async def create_tables():
     async with engine.begin() as connection:
