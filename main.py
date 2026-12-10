@@ -1,9 +1,14 @@
+
 from fastapi import FastAPI
+
 from api.health import router
 from api.auth import router as auth_router
 from api.users import router as users_router
 from api.wallets import router as wallets_router
 from api.beneficiaries import router as beneficiaries_router
+from api.split_rules import router as split_rules_router
+from api.banks import router as banks_router
+
 
 app = FastAPI(
     title="PaySplit API",
@@ -16,4 +21,5 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(wallets_router)
 app.include_router(beneficiaries_router)
-
+app.include_router(split_rules_router)
+app.include_router(banks_router)

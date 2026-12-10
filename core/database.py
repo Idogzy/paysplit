@@ -1,9 +1,10 @@
+
 import os
 
 from dotenv import load_dotenv
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
 
 load_dotenv()
 
@@ -14,7 +15,11 @@ if not DATABASE_URL:
 
 engine = create_async_engine(
     DATABASE_URL,
-    echo=False
+    echo=False,
+    pool_pre_ping=True,
+    pool_recycle=300,
+    pool_size=5,
+    max_overflow=5
 )
 
 AsyncSessionLocal = async_sessionmaker(
@@ -22,8 +27,10 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False
 )
 
+
 class Base(DeclarativeBase):
     pass
+
 
 async def test_database_connection():
     async with engine.connect() as connection:

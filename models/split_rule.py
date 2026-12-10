@@ -7,10 +7,12 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Uuid,
-    func
+    func,
+    text
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,6 +38,22 @@ class SplitRule(Base):
         CheckConstraint(
             "priority BETWEEN 1 AND 10",
             name="check_rule_priority"
+        ),
+        Index(
+            "uq_split_rules_active_wallet",
+            "wallet_id",
+            unique=True,
+            postgresql_where=text(
+                "is_active IS TRUE AND wallet_id IS NOT NULL"
+            )
+        ),
+        Index(
+            "uq_split_rules_active_beneficiary",
+            "beneficiary_id",
+            unique=True,
+            postgresql_where=text(
+                "is_active IS TRUE AND beneficiary_id IS NOT NULL"
+            )
         )
     )
 
@@ -55,14 +73,12 @@ class SplitRule(Base):
     wallet_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid,
         ForeignKey("wallets.id"),
-        unique=True,
         nullable=True
     )
 
     beneficiary_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid,
         ForeignKey("beneficiaries.id"),
-        unique=True,
         nullable=True
     )
 
