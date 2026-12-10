@@ -1,3 +1,4 @@
+
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,12 +7,13 @@ from core.dependencies import get_db
 from core.security import get_current_user
 from models import User
 
+
 async def get_current_user_profile(
-    user_id: str = Depends(get_current_user),
+    auth_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ) -> User:
     result = await db.execute(
-        select(User).where(User.auth_provider_id == user_id)
+        select(User).where(User.auth_provider_id == auth_user["id"])
     )
 
     user = result.scalar_one_or_none()
@@ -21,4 +23,20 @@ async def get_current_user_profile(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User profile not found"
         )
+
+    verified = auth_user["email_verified"]
+
+    if user.email_verified != verified:
+        user.email_verified = verified
+
+        try:
+            await db.commit()
+            await db.refresh(user)
+        except Exception as error:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Could not synchronize email verification status"
+            ) from error
+
     return user

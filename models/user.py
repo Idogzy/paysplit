@@ -1,3 +1,4 @@
+
 import uuid
 from datetime import datetime
 
@@ -24,7 +25,24 @@ class User(Base):
 
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     role: Mapped[str] = mapped_column(String(20), default="user", nullable=False)
-    kyc_status: Mapped[str] = mapped_column(String(30), default="not_started", nullable=False)
+
+    bvn_status: Mapped[str] = mapped_column(
+        String(30),
+        default="not_started",
+        nullable=False
+    )
+
+    liveness_status: Mapped[str] = mapped_column(
+        String(30),
+        default="not_started",
+        nullable=False
+    )
+
+    kyc_status: Mapped[str] = mapped_column(
+        String(30),
+        default="not_started",
+        nullable=False
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

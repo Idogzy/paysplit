@@ -1,9 +1,37 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import LedgerAccount, Wallet
+from models import LedgerAccount, LedgerEntry, Wallet
+
+
+def wallet_balance_expression():
+    return (
+        select(
+            func.coalesce(
+                func.sum(
+                    case(
+                        (LedgerEntry.entry_type == "credit", LedgerEntry.amount_kobo),
+                        (LedgerEntry.entry_type == "debit", -LedgerEntry.amount_kobo),
+                        else_=0
+                    )
+                ),
+                0
+            )
+        )
+        .select_from(LedgerEntry)
+        .join(
+            LedgerAccount,
+            LedgerEntry.ledger_account_id == LedgerAccount.id
+        )
+        .where(
+            LedgerAccount.wallet_id == Wallet.id,
+            LedgerAccount.account_type == "savings_wallet"
+        )
+        .correlate(Wallet)
+        .scalar_subquery()
+    )
 
 
 async def create_wallet(
@@ -33,7 +61,15 @@ async def create_wallet(
         db.add(ledger_account)
 
         await db.commit()
-        await db.refresh(wallet)
+
+        result = await db.execute(
+            select(Wallet, wallet_balance_expression()).where(
+                Wallet.id == wallet.id
+            )
+        )
+
+        wallet, balance = result.one()
+        wallet.balance_kobo = int(balance or 0)
 
     except Exception:
         await db.rollback()
@@ -47,12 +83,21 @@ async def get_user_wallets(
     user_id: UUID
 ) -> list[Wallet]:
     result = await db.execute(
-        select(Wallet)
+        select(
+            Wallet,
+            wallet_balance_expression()
+        )
         .where(Wallet.user_id == user_id)
         .order_by(Wallet.created_at.desc())
     )
 
-    return list(result.scalars().all())
+    wallets = []
+
+    for wallet, balance in result.all():
+        wallet.balance_kobo = int(balance or 0)
+        wallets.append(wallet)
+
+    return wallets
 
 
 async def update_wallet(
@@ -81,7 +126,15 @@ async def update_wallet(
         wallet.is_active = is_active
 
     await db.commit()
-    await db.refresh(wallet)
+
+    result = await db.execute(
+        select(Wallet, wallet_balance_expression()).where(
+            Wallet.id == wallet_id
+        )
+    )
+
+    wallet, balance = result.one()
+    wallet.balance_kobo = int(balance or 0)
 
     return wallet
 
@@ -92,10 +145,21 @@ async def get_wallet(
     user_id: UUID
 ) -> Wallet | None:
     result = await db.execute(
-        select(Wallet).where(
+        select(
+            Wallet,
+            wallet_balance_expression()
+        ).where(
             Wallet.id == wallet_id,
             Wallet.user_id == user_id
         )
     )
 
-    return result.scalar_one_or_none()
+    row = result.one_or_none()
+
+    if row is None:
+        return None
+
+    wallet, balance = row
+    wallet.balance_kobo = int(balance or 0)
+
+    return wallet

@@ -8,6 +8,9 @@ from api.wallets import router as wallets_router
 from api.beneficiaries import router as beneficiaries_router
 from api.split_rules import router as split_rules_router
 from api.banks import router as banks_router
+from api.kyc import router as kyc_router
+from api.salary_accounts import router as salary_accounts_router
+from api.webhooks import router as webhooks_router
 
 
 app = FastAPI(
@@ -23,3 +26,6 @@ app.include_router(wallets_router)
 app.include_router(beneficiaries_router)
 app.include_router(split_rules_router)
 app.include_router(banks_router)
+app.include_router(kyc_router)
+app.include_router(salary_accounts_router)
+app.include_router(webhooks_router)

@@ -15,6 +15,7 @@ class WalletResponse(BaseModel):
     id: UUID
     name: str
     currency: str
+    balance_kobo: int = 0
     is_active: bool
     created_at: datetime
 

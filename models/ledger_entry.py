@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Uuid, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Uuid,
+    func
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.database import Base
@@ -9,6 +17,17 @@ from core.database import Base
 
 class LedgerEntry(Base):
     __tablename__ = "ledger_entries"
+
+    __table_args__ = (
+        CheckConstraint(
+            "entry_type IN ('debit', 'credit')",
+            name="check_ledger_entry_type"
+        ),
+        CheckConstraint(
+            "amount_kobo > 0",
+            name="check_ledger_entry_amount_positive"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid,

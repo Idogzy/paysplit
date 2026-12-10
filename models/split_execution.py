@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Uuid, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.database import Base
@@ -44,6 +44,13 @@ class SplitExecution(Base):
     total_amount_kobo: Mapped[int] = mapped_column(
         BigInteger,
         default=0,
+        nullable=False
+    )
+
+    has_skipped_allocations: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
         nullable=False
     )
 

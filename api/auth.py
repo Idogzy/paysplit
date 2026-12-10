@@ -1,11 +1,26 @@
+
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.dependencies import get_db
 from models import User
-from schemas.auth import LoginRequest, RegisterRequest, PasswordResetRequest
-from services.auth import login_user, register_user, request_password_reset
+from schemas.auth import (
+    LoginRequest,
+    RegisterRequest,
+    PasswordResetRequest,
+    PasswordUpdateRequest
+)
+from services.auth import (
+    login_user,
+    register_user,
+    request_password_reset,
+    update_user_password
+)
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -57,34 +72,28 @@ async def register(
     }
 
 
+
 @router.post("/login")
 async def login(
     data: LoginRequest
-) -> dict[str, str | int | None]:
+) -> dict:
     try:
         response = await login_user(
             data.email,
             data.password
         )
-    except Exception:
+    except Exception as error:
+        logger.exception("Login failed")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password."
-        )
-
-    session = response.session
-
-    if session is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Login failed. Please verify your email."
-        )
+        ) from error
 
     return {
-        "access_token": session.access_token,
-        "refresh_token": session.refresh_token,
-        "token_type": session.token_type,
-        "expires_in": session.expires_in
+        "access_token": response["access_token"],
+        "refresh_token": response["refresh_token"],
+        "token_type": response["token_type"],
+        "expires_in": response["expires_in"]
     }
 
 
@@ -94,12 +103,38 @@ async def password_reset(
 ) -> dict[str, str]:
     try:
         await request_password_reset(data.email)
-    except Exception:
+    except Exception as error:
+        logger.error("Password reset failed: %s", error)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unable to process password reset request."
+            detail=str(error)
         )
 
     return {
         "message": "If the account exists, a password reset email will be sent."
+    }
+
+
+@router.post("/password-update")
+async def password_update(
+    data: PasswordUpdateRequest
+) -> dict[str, str]:
+    try:
+        await update_user_password(
+            access_token=data.access_token.get_secret_value(),
+            refresh_token=data.refresh_token.get_secret_value(),
+            new_password=data.new_password.get_secret_value()
+        )
+    except Exception as error:
+        logger.error(
+            "Password update failed: %s",
+            type(error).__name__
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password update failed. Your recovery session may be invalid or expired."
+        )
+
+    return {
+        "message": "Your password has been updated successfully."
     }
