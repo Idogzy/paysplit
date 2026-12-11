@@ -1,3 +1,5 @@
+"""Database model for a user's provider-issued salary account."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class SalaryAccount(Base):
+    """A reserved account that receives a user's salary payments."""
+
     __tablename__ = "salary_accounts"
 
     id: Mapped[uuid.UUID] = mapped_column(

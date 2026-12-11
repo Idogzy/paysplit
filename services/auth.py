@@ -1,4 +1,6 @@
 
+"""Authentication and password-management operations backed by Supabase."""
+
 import logging
 
 import httpx
@@ -19,6 +21,16 @@ async def register_user(
     email: str,
     password: str
 ) -> AuthResponse:
+    """Register a user with Supabase Auth.
+
+    Args:
+        full_name: Name stored in the Supabase user metadata.
+        email: Email address used for registration.
+        password: Plaintext password submitted to Supabase over HTTPS.
+
+    Returns:
+        The Supabase authentication response.
+    """
     supabase = await create_supabase_client()
 
     response = await supabase.auth.sign_up({
@@ -38,6 +50,20 @@ async def login_user(
     email: str,
     password: str
 ) -> dict:
+    """Authenticate with Supabase using an email and password.
+
+    Args:
+        email: Registered email address.
+        password: Account password.
+
+    Returns:
+        The token response returned by Supabase.
+
+    Raises:
+        ValueError: If Supabase credentials are not configured.
+        httpx.HTTPStatusError: If Supabase rejects the request.
+        httpx.RequestError: If the authentication service cannot be reached.
+    """
     if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise ValueError("Supabase credentials are not configured")
 
@@ -61,6 +87,15 @@ async def login_user(
 
 
 async def request_password_reset(email: str) -> None:
+    """Ask Supabase to send a password-recovery email.
+
+    Args:
+        email: Email address associated with the account.
+
+    Raises:
+        ValueError: If credentials are missing or Supabase rejects recovery.
+        httpx.RequestError: If the authentication service cannot be reached.
+    """
     if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise ValueError("Supabase credentials are not configured")
 
@@ -92,6 +127,18 @@ async def update_user_password(
     refresh_token: str,
     new_password: str
 ) -> None:
+    """Update an account password using the supplied access token.
+
+    Args:
+        access_token: Access token authorizing the user update.
+        refresh_token: Recovery refresh token accepted by the service API.
+        new_password: Replacement account password.
+
+    Raises:
+        ValueError: If Supabase credentials are not configured.
+        httpx.HTTPStatusError: If Supabase rejects the update.
+        httpx.RequestError: If the authentication service cannot be reached.
+    """
     if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise ValueError("Supabase credentials are not configured")
 

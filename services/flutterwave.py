@@ -1,4 +1,6 @@
 
+"""Flutterwave client operations and bank-directory response models."""
+
 import os
 
 import httpx
@@ -13,22 +15,37 @@ FLUTTERWAVE_BASE_URL = "https://api.flutterwave.com/v3"
 
 
 class FlutterwaveError(Exception):
+    """Raised when a Flutterwave request or response cannot be processed."""
+
     pass
 
 
 class FlutterwaveBank(BaseModel):
+    """Bank identifier and display fields returned by Flutterwave."""
+
     id: int
     code: str
     name: str
 
 
 class FlutterwaveBanksResponse(BaseModel):
+    """Provider status, message, and Nigerian bank results."""
+
     status: str
     message: str
     data: list[FlutterwaveBank]
 
 
 async def get_nigerian_banks() -> FlutterwaveBanksResponse:
+    """Fetch and validate the Nigerian bank directory from Flutterwave.
+
+    Returns:
+        The validated bank list response.
+
+    Raises:
+        FlutterwaveError: If credentials are missing, the request fails, or
+            the provider response is invalid or unsuccessful.
+    """
     if not FLUTTERWAVE_SECRET_KEY:
         raise FlutterwaveError(
             "Flutterwave credentials are not configured"

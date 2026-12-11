@@ -1,4 +1,6 @@
 
+"""HTTP endpoints for account registration and authentication."""
+
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -30,6 +32,19 @@ async def register(
     data: RegisterRequest,
     db: AsyncSession = Depends(get_db)
 ) -> dict[str, str]:
+    """Register a Supabase identity and create its PaySplit profile.
+
+    Args:
+        data: Validated registration details.
+        db: Database session used to persist the profile.
+
+    Returns:
+        A message confirming registration.
+
+    Raises:
+        HTTPException: If registration fails, no provider user is returned,
+            or the profile cannot be saved.
+    """
     try:
         response = await register_user(
             data.full_name,
@@ -77,6 +92,17 @@ async def register(
 async def login(
     data: LoginRequest
 ) -> dict:
+    """Authenticate a user and return the provider token response.
+
+    Args:
+        data: Validated email and password.
+
+    Returns:
+        Access and refresh tokens with token type and expiry.
+
+    Raises:
+        HTTPException: If authentication fails.
+    """
     try:
         response = await login_user(
             data.email,
@@ -101,6 +127,17 @@ async def login(
 async def password_reset(
     data: PasswordResetRequest
 ) -> dict[str, str]:
+    """Request a password-recovery email for the submitted address.
+
+    Args:
+        data: Validated email address for the recovery request.
+
+    Returns:
+        A non-disclosing message describing the recovery request outcome.
+
+    Raises:
+        HTTPException: If the recovery request cannot be processed.
+    """
     try:
         await request_password_reset(data.email)
     except Exception as error:
@@ -119,6 +156,17 @@ async def password_reset(
 async def password_update(
     data: PasswordUpdateRequest
 ) -> dict[str, str]:
+    """Set a new password using recovery tokens.
+
+    Args:
+        data: Access token, refresh token, and replacement password.
+
+    Returns:
+        A message confirming the password update.
+
+    Raises:
+        HTTPException: If the recovery session or password update is invalid.
+    """
     try:
         await update_user_password(
             access_token=data.access_token.get_secret_value(),

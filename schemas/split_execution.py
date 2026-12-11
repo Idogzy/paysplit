@@ -1,4 +1,6 @@
 
+"""Request and response schemas for split execution operations."""
+
 from datetime import datetime
 from uuid import UUID
 
@@ -6,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ManualSplitPreviewAllocation(BaseModel):
+    """One destination's proposed or skipped preview allocation."""
+
     rule_id: UUID
     destination_id: UUID
     destination_type: str
@@ -17,6 +21,8 @@ class ManualSplitPreviewAllocation(BaseModel):
 
 
 class ManualSplitPreviewResponse(BaseModel):
+    """Available balance, totals, and allocation preview results."""
+
     available_amount_kobo: int
     total_allocated_kobo: int
     remaining_amount_kobo: int
@@ -25,10 +31,14 @@ class ManualSplitPreviewResponse(BaseModel):
 
 
 class ManualSplitExecuteRequest(BaseModel):
+    """Idempotency key for a manual split request."""
+
     idempotency_key: UUID
 
 
 class SplitExecutionResponse(BaseModel):
+    """Public status and timestamps for a single split execution."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -42,4 +52,6 @@ class SplitExecutionResponse(BaseModel):
 
 
 class SplitExecutionListResponse(BaseModel):
+    """Collection of a user's split execution records."""
+
     executions: list[SplitExecutionResponse]

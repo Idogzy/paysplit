@@ -1,3 +1,5 @@
+"""Database model for an automatic or manually initiated split."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class SplitExecution(Base):
+    """A record of allocation processing for one salary payment or request."""
+
     __tablename__ = "split_executions"
 
     id: Mapped[uuid.UUID] = mapped_column(

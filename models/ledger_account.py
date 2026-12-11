@@ -1,3 +1,5 @@
+"""Database model for a user's ledger account."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class LedgerAccount(Base):
+    """An account that groups ledger entries for a user or wallet."""
+
     __tablename__ = "ledger_accounts"
 
     id: Mapped[uuid.UUID] = mapped_column(

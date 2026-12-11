@@ -1,3 +1,5 @@
+"""Database model for immutable debit and credit ledger entries."""
+
 import uuid
 from datetime import datetime
 
@@ -16,6 +18,8 @@ from core.database import Base
 
 
 class LedgerEntry(Base):
+    """A positive-amount debit or credit posted to a ledger account."""
+
     __tablename__ = "ledger_entries"
 
     __table_args__ = (

@@ -1,3 +1,5 @@
+"""HTTP endpoints for requesting and retrieving salary accounts."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +33,20 @@ async def create_salary_account_endpoint(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Create or return a reserved salary account for the current user.
+
+    Args:
+        data: Validated BVN used for the provider account request.
+        current_user: Authenticated application profile.
+        db: Database session used to persist the account.
+
+    Returns:
+        The salary account response.
+
+    Raises:
+        HTTPException: If email or identity verification is incomplete, or the
+            provider cannot create the account.
+    """
     if not current_user.email_verified:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -65,6 +81,18 @@ async def retrieve_salary_account(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Return the authenticated user's reserved salary account.
+
+    Args:
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The user's salary account response.
+
+    Raises:
+        HTTPException: If the user has no salary account.
+    """
     account = await get_salary_account(db, current_user.id)
 
     if account is None:

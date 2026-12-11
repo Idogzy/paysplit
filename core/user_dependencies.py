@@ -1,4 +1,6 @@
 
+"""FastAPI dependencies for resolving authenticated application users."""
+
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +14,19 @@ async def get_current_user_profile(
     auth_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ) -> User:
+    """Load the application profile for the authenticated Supabase user.
+
+    Args:
+        auth_user: Identity details returned by the authentication dependency.
+        db: Database session used to load and synchronize the profile.
+
+    Returns:
+        The matching application user profile.
+
+    Raises:
+        HTTPException: If no profile exists or its verification status cannot
+            be synchronized.
+    """
     result = await db.execute(
         select(User).where(User.auth_provider_id == auth_user["id"])
     )

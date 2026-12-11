@@ -1,3 +1,5 @@
+"""Ledger updates for Monnify disbursement webhook events."""
+
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -19,6 +21,19 @@ async def get_ledger_account(
     user_id,
     account_type: str
 ):
+    """Lock and retrieve a user's non-wallet ledger account.
+
+    Args:
+        db: Database session holding the transaction.
+        user_id: Owner of the ledger account.
+        account_type: Ledger account type to locate.
+
+    Returns:
+        The locked matching ledger account.
+
+    Raises:
+        ValueError: If no matching account exists.
+    """
     result = await db.execute(
         select(LedgerAccount)
         .where(
@@ -42,6 +57,24 @@ async def process_disbursement_event(
     event_type: str,
     event_data: dict
 ) -> str:
+    """Apply a supported disbursement event to transfers and ledger state.
+
+    The operation records a provider event, posts any required ledger entries,
+    and updates the associated transfer and split execution in one transaction.
+
+    Args:
+        db: Database session used for the event transaction.
+        event_type: Provider event identifier.
+        event_data: Validated provider event payload.
+
+    Returns:
+        ``"processed"``, ``"ignored"``, or ``"duplicate"`` according to the
+        event outcome.
+
+    Raises:
+        ValueError: If required event data, amount, transfer, or execution is
+            invalid or missing.
+    """
 
     allowed_events = {
         "SUCCESSFUL_DISBURSEMENT",
@@ -131,6 +164,7 @@ async def process_disbursement_event(
     )
 
     def add_entry(account, entry_type):
+        """Queue a matching ledger entry for this disbursement event."""
         db.add(
             LedgerEntry(
                 ledger_account_id=account.id,
@@ -151,6 +185,8 @@ async def process_disbursement_event(
 
         else:
             if transfer.status == "failed":
+                # Restore the prior failed-transfer reversal before posting
+                # the successful settlement between payable and clearing.
                 add_entry(collection, "debit")
                 add_entry(payable, "credit")
 

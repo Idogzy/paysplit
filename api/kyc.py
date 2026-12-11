@@ -1,3 +1,5 @@
+"""HTTP endpoints for BVN and liveness verification."""
+
 import base64
 import binascii
 
@@ -27,6 +29,21 @@ async def verify_user_bvn(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ) -> KYCResponse:
+    """Verify the current user's BVN and persist the verification result.
+
+    Args:
+        request: BVN and identity details to verify.
+        current_user: Authenticated application profile.
+        db: Database session used to save KYC status.
+
+    Returns:
+        Current BVN and liveness status after verification.
+
+    Raises:
+        HTTPException: If verification is already complete, email is
+            unverified, the provider fails, identity checks fail, or status
+            persistence fails.
+    """
 
     if current_user.bvn_status == "verified":
         raise HTTPException(status_code=409, detail="BVN already verified")
@@ -89,6 +106,21 @@ async def verify_user_liveness(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ) -> KYCResponse:
+    """Verify the current user's selfie and persist the liveness result.
+
+    Args:
+        request: Base64 image submitted for liveness verification.
+        current_user: Authenticated application profile.
+        db: Database session used to save KYC status.
+
+    Returns:
+        Current BVN and liveness status after verification.
+
+    Raises:
+        HTTPException: If prerequisite BVN verification is incomplete, image
+            data is invalid, the provider response is unrecognized, or status
+            persistence fails.
+    """
 
     if current_user.bvn_status != "verified":
         raise HTTPException(

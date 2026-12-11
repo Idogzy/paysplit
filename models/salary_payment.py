@@ -1,3 +1,5 @@
+"""Database model for a salary payment received through a provider."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class SalaryPayment(Base):
+    """A confirmed or pending salary payment associated with a user."""
+
     __tablename__ = "salary_payments"
 
     id: Mapped[uuid.UUID] = mapped_column(

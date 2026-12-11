@@ -1,3 +1,5 @@
+"""Database model for an individual beneficiary transfer."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class Transfer(Base):
+    """A provider transfer generated from a beneficiary allocation."""
+
     __tablename__ = "transfers"
 
     id: Mapped[uuid.UUID] = mapped_column(
