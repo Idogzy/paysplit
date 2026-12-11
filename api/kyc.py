@@ -1,8 +1,7 @@
-
 import base64
 import binascii
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.dependencies import get_db
@@ -84,11 +83,13 @@ async def verify_user_bvn(
     )
 
 
-@router.post("/liveness")
+@router.post("/liveness", response_model=KYCResponse)
 async def verify_user_liveness(
     request: LivenessVerificationRequest,
-    current_user: User = Depends(get_current_user_profile)
-):
+    current_user: User = Depends(get_current_user_profile),
+    db: AsyncSession = Depends(get_db)
+) -> KYCResponse:
+
     if current_user.bvn_status != "verified":
         raise HTTPException(
             status_code=403,
@@ -128,8 +129,47 @@ async def verify_user_liveness(
             detail=str(error)
         ) from error
 
-    return {
-        "status": "provider_response_received",
-        "message": "Dojah returned a liveness result. Review its response before updating KYC status.",
-        "provider_response": result
-    }
+    entity = result.get("entity") if isinstance(result, dict) else None
+    liveness = entity.get("liveness") if isinstance(entity, dict) else None
+    liveness_check = (
+        liveness.get("liveness_check")
+        if isinstance(liveness, dict)
+        else None
+    )
+
+    if liveness_check is not True and liveness_check is not False:
+        raise HTTPException(
+            status_code=502,
+            detail="Dojah returned an unrecognized liveness response. KYC status was not changed."
+        )
+
+    if liveness_check is True:
+        current_user.liveness_status = "verified"
+        current_user.kyc_status = "verified"
+        response_status = "verified"
+        message = "Liveness verification successful. Your KYC is complete."
+    else:
+        current_user.liveness_status = "failed"
+        current_user.kyc_status = "failed"
+        response_status = "failed"
+        message = "Liveness verification failed. Please try again."
+
+    try:
+        await db.commit()
+        await db.refresh(current_user)
+    except Exception as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not save KYC status"
+        ) from error
+
+    if response_status == "failed":
+        raise HTTPException(status_code=400, detail=message)
+
+    return KYCResponse(
+        status=response_status,
+        message=message,
+        bvn_status=current_user.bvn_status,
+        liveness_status=current_user.liveness_status
+    )

@@ -10,6 +10,9 @@ from services.split_executions import execute_salary_split
 
 
 def parse_paid_at(value: str) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Invalid payment date")
+
     try:
         result = datetime.fromisoformat(
             value.replace("Z", "+00:00")
@@ -47,7 +50,7 @@ async def process_salary_payment(
     try:
         amount = Decimal(str(event_data["amountPaid"]))
         amount_kobo = amount * 100
-    except (KeyError, InvalidOperation, TypeError):
+    except (KeyError, InvalidOperation, TypeError, ValueError):
         raise ValueError("Invalid payment amount")
 
     if not amount_kobo.is_finite() or amount_kobo <= 0:
@@ -70,11 +73,6 @@ async def process_salary_payment(
     if not account_number and not provider_account_id:
         raise ValueError("Missing destination account information")
 
-    account_query = select(SalaryAccount).where(
-        SalaryAccount.provider == "monnify",
-        SalaryAccount.is_active.is_(True)
-    )
-
     conditions = []
 
     if account_number:
@@ -88,13 +86,22 @@ async def process_salary_payment(
         )
 
     account_result = await db.execute(
-        account_query.where(or_(*conditions))
+        select(SalaryAccount).where(
+            SalaryAccount.provider == "monnify",
+            SalaryAccount.is_active.is_(True),
+            or_(*conditions)
+        )
     )
 
-    salary_account = account_result.scalar_one_or_none()
+    matching_accounts = account_result.scalars().all()
 
-    if salary_account is None:
+    if not matching_accounts:
         raise ValueError("Salary account not found")
+
+    if len(matching_accounts) > 1:
+        raise ValueError("Payment matches multiple salary accounts")
+
+    salary_account = matching_accounts[0]
 
     try:
         paid_at = parse_paid_at(event_data["paidOn"])

@@ -5,6 +5,8 @@ import hashlib
 import hmac
 
 import httpx
+import json
+from decimal import Decimal
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
@@ -202,3 +204,194 @@ def verify_webhook_signature(
         expected_signature,
         signature
     )
+
+
+async def validate_bank_account(
+    account_number: str,
+    bank_code: str
+) -> dict:
+
+    token = await get_access_token()
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                f"{MONNIFY_BASE_URL}/api/v2/disbursements/account/validate",
+                headers={"Authorization": f"Bearer {token}"},
+                params={
+                    "accountNumber": account_number,
+                    "bankCode": bank_code
+                }
+            )
+            response.raise_for_status()
+
+    except httpx.HTTPStatusError as error:
+        raise MonnifyError(
+            f"Account validation failed: HTTP {error.response.status_code}"
+        ) from error
+
+    except httpx.RequestError as error:
+        raise MonnifyError(
+            "Could not communicate with Monnify"
+        ) from error
+
+    data = response.json()
+
+    if not data.get("requestSuccessful") or not data.get("responseBody"):
+        raise MonnifyError(data.get("responseMessage", "Account validation failed"))
+
+    return data["responseBody"]
+
+
+
+async def initiate_single_transfer(
+    amount_kobo: int,
+    reference: str,
+    narration: str,
+    bank_code: str,
+    account_number: str,
+    account_name: str
+) -> dict:
+
+    source_account = os.getenv("MONNIFY_DISBURSEMENT_ACCOUNT")
+
+    if not source_account:
+        raise MonnifyError(
+            "Monnify disbursement source account is not configured"
+        )
+
+    if amount_kobo <= 0:
+        raise MonnifyError("Transfer amount must be positive")
+
+    token = await get_access_token()
+
+    amount_naira = Decimal(amount_kobo) / Decimal("100")
+
+    payload = {
+        "amount": "__AMOUNT__",
+        "reference": reference,
+        "narration": narration,
+        "destinationBankCode": bank_code,
+        "destinationAccountNumber": account_number,
+        "destinationAccountName": account_name,
+        "currency": "NGN",
+        "sourceAccountNumber": source_account
+    }
+
+    body = json.dumps(payload).replace(
+        '"__AMOUNT__"',
+        format(amount_naira, ".2f")
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(
+                f"{MONNIFY_BASE_URL}/api/v2/disbursements/single",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json"
+                },
+                content=body
+            )
+            response.raise_for_status()
+
+    except httpx.HTTPStatusError as error:
+        raise MonnifyError(
+            f"Transfer request failed: HTTP {error.response.status_code}"
+        ) from error
+
+    except httpx.RequestError as error:
+        raise MonnifyError(
+            "Transfer outcome is uncertain. Reconcile before retrying."
+        ) from error
+
+    try:
+        data = response.json()
+    except ValueError as error:
+        raise MonnifyError(
+            "Invalid transfer response from Monnify"
+        ) from error
+
+    if not data.get("requestSuccessful") or not data.get("responseBody"):
+        raise MonnifyError(
+            data.get("responseMessage", "Monnify transfer request failed")
+        )
+
+    return data["responseBody"]
+
+
+async def authorize_single_transfer(
+    reference: str,
+    authorization_code: str
+) -> dict:
+
+    token = await get_access_token()
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(
+                f"{MONNIFY_BASE_URL}/api/v2/disbursements/single/validate-otp",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "reference": reference,
+                    "authorizationCode": authorization_code
+                }
+            )
+            response.raise_for_status()
+
+    except httpx.HTTPStatusError as error:
+        raise MonnifyError(
+            f"Transfer authorization failed: HTTP {error.response.status_code}"
+        ) from error
+
+    except httpx.RequestError as error:
+        raise MonnifyError(
+            "Authorization outcome is uncertain. Reconcile before retrying."
+        ) from error
+
+    try:
+        data = response.json()
+    except ValueError as error:
+        raise MonnifyError(
+            "Invalid authorization response from Monnify"
+        ) from error
+
+    if not data.get("requestSuccessful") or not data.get("responseBody"):
+        raise MonnifyError(
+            data.get("responseMessage", "Transfer authorization failed")
+        )
+
+    return data["responseBody"]
+
+
+async def get_single_transfer_status(reference: str) -> dict:
+
+    token = await get_access_token()
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                f"{MONNIFY_BASE_URL}/api/v2/disbursements/single/summary",
+                headers={"Authorization": f"Bearer {token}"},
+                params={"reference": reference}
+            )
+            response.raise_for_status()
+
+    except httpx.HTTPStatusError as error:
+        raise MonnifyError(
+            f"Transfer status request failed: HTTP {error.response.status_code}"
+        ) from error
+
+    except httpx.RequestError as error:
+        raise MonnifyError(
+            "Could not retrieve transfer status"
+        ) from error
+
+    data = response.json()
+
+    if not data.get("requestSuccessful") or not data.get("responseBody"):
+        raise MonnifyError(
+            data.get("responseMessage", "Could not retrieve transfer status")
+        )
+
+    return data["responseBody"]

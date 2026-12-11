@@ -1,11 +1,18 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 
 
 class SalaryAccountCreate(BaseModel):
-    bvn: SecretStr = Field(pattern=r"^\d{11}$")
+    bvn: SecretStr
+
+    @field_validator("bvn")
+    @classmethod
+    def validate_bvn(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().isdigit() or len(value.get_secret_value()) != 11:
+            raise ValueError("BVN must contain exactly 11 digits")
+        return value
 
 
 class SalaryAccountResponse(BaseModel):

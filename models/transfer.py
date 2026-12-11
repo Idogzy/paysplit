@@ -59,7 +59,7 @@ class Transfer(Base):
     )
 
     status: Mapped[str] = mapped_column(
-        String(20),
+        String(30),
         default="pending",
         nullable=False
     )

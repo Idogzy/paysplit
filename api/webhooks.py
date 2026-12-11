@@ -1,3 +1,4 @@
+
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -9,6 +10,7 @@ from services.monnify import (
     verify_webhook_signature
 )
 from services.salary_payments import process_salary_payment
+from services.disbursement_events import process_disbursement_event
 
 
 router = APIRouter(
@@ -55,28 +57,45 @@ async def monnify_webhook(
     event_type = payload.get("eventType")
     event_data = payload.get("eventData")
 
-    if event_type != "SUCCESSFUL_TRANSACTION":
-        return {
-            "status": "ignored",
-            "message": "Event type is not processed"
-        }
-
     if not isinstance(event_data, dict):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid event data"
         )
 
-    product = event_data.get("product") or {}
-
-    if product.get("type") != "RESERVED_ACCOUNT":
-        return {
-            "status": "ignored",
-            "message": "Not a reserved account payment"
-        }
-
     try:
-        result = await process_salary_payment(db, event_data)
+        if event_type == "SUCCESSFUL_TRANSACTION":
+
+            product = event_data.get("product") or {}
+
+            if product.get("type") != "RESERVED_ACCOUNT":
+                return {
+                    "status": "ignored",
+                    "message": "Not a reserved account payment"
+                }
+
+            result = await process_salary_payment(
+                db,
+                event_data
+            )
+
+        elif event_type in {
+            "SUCCESSFUL_DISBURSEMENT",
+            "FAILED_DISBURSEMENT",
+            "REVERSED_DISBURSEMENT"
+        }:
+
+            result = await process_disbursement_event(
+                db,
+                event_type,
+                event_data
+            )
+
+        else:
+            return {
+                "status": "ignored",
+                "message": "Event type is not processed"
+            }
 
     except ValueError as error:
         raise HTTPException(
