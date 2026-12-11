@@ -1,4 +1,6 @@
 
+"""Provider webhook routes with signature and payload validation."""
+
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -24,10 +26,25 @@ async def monnify_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db)
 ):
+    """Validate and process a Monnify payment or disbursement event.
+
+    Args:
+        request: Incoming provider webhook request.
+        db: Database session used to persist event and payment state.
+
+    Returns:
+        An acknowledgement containing the processed or ignored event status.
+
+    Raises:
+        HTTPException: If the signature, JSON payload, event data, or
+            underlying event is invalid.
+    """
     raw_body = await request.body()
 
     signature = request.headers.get("monnify-signature")
 
+    # Verify the exact raw body before decoding it so the signature covers the
+    # bytes supplied by the provider.
     if signature:
         if not verify_webhook_signature(raw_body, signature):
             raise HTTPException(

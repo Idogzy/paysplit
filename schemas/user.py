@@ -1,9 +1,13 @@
+"""Response schema for the authenticated user's profile."""
+
 from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
 class UserResponse(BaseModel):
+    """Public profile fields returned to a client."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID

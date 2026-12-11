@@ -1,3 +1,5 @@
+"""Database model for a user's savings wallet."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class Wallet(Base):
+    """A named, currency-specific balance destination owned by a user."""
+
     __tablename__ = "wallets"
 
     id: Mapped[uuid.UUID] = mapped_column(

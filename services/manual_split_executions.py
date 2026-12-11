@@ -1,4 +1,6 @@
 
+"""Preview and execute user-initiated salary balance splits."""
+
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -25,6 +27,20 @@ async def get_manual_split_preview(
     user_id: UUID,
     lock: bool = False
 ) -> dict:
+    """Build a split preview from current balance, rules, and destinations.
+
+    Args:
+        db: Database session used for all preview queries.
+        user_id: Owner whose salary balance and rules are evaluated.
+        lock: Whether to lock the salary and collection accounts for execution.
+
+    Returns:
+        A mapping with account state, available and allocated amounts,
+        allocation details, eligible rules, and destination objects.
+
+    Raises:
+        ValueError: If the user has no salary account or it is inactive.
+    """
 
     salary_query = select(SalaryAccount).where(
         SalaryAccount.user_id == user_id
@@ -215,6 +231,18 @@ async def preview_manual_split(
     db: AsyncSession,
     user_id: UUID
 ) -> dict:
+    """Return only the client-facing fields from a manual split preview.
+
+    Args:
+        db: Database session used to build the preview.
+        user_id: Owner whose balance and rules are evaluated.
+
+    Returns:
+        Available balance, allocation totals, skipped state, and allocations.
+
+    Raises:
+        ValueError: If the user's salary account is missing or inactive.
+    """
 
     preview = await get_manual_split_preview(db, user_id)
 
@@ -232,6 +260,21 @@ async def execute_manual_split(
     user_id: UUID,
     idempotency_key: UUID
 ) -> SplitExecution:
+    """Create an idempotent manual split and its ledger/transfer records.
+
+    Args:
+        db: Database session used for the split transaction.
+        user_id: Owner whose available salary balance is split.
+        idempotency_key: Client-provided key used to prevent duplicate splits.
+
+    Returns:
+        The existing or newly persisted split execution.
+
+    Raises:
+        ValueError: If no balance is available, ledger setup is incomplete, or
+            the transaction cannot safely be completed.
+        Exception: Propagates unexpected database failures after rollback.
+    """
 
     execution_key = f"manual:{idempotency_key}"
 
@@ -247,6 +290,8 @@ async def execute_manual_split(
     if existing_execution:
         return existing_execution
 
+    # Lock the balance source during calculation and persist all resulting
+    # ledger entries and transfers atomically.
     try:
         preview = await get_manual_split_preview(
             db,
@@ -418,6 +463,15 @@ async def get_user_split_executions(
     db: AsyncSession,
     user_id: UUID
 ) -> list[SplitExecution]:
+    """List a user's split executions from newest to oldest.
+
+    Args:
+        db: Database session used for the query.
+        user_id: Owner whose executions are requested.
+
+    Returns:
+        The user's split execution records in descending creation order.
+    """
 
     result = await db.execute(
         select(SplitExecution)
@@ -433,6 +487,16 @@ async def get_split_execution(
     execution_id: UUID,
     user_id: UUID
 ) -> SplitExecution | None:
+    """Find a split execution while enforcing user ownership.
+
+    Args:
+        db: Database session used for the query.
+        execution_id: Execution identifier to retrieve.
+        user_id: Required execution owner.
+
+    Returns:
+        The matching execution, or ``None`` if absent or not owned by the user.
+    """
 
     result = await db.execute(
         select(SplitExecution).where(

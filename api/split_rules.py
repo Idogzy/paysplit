@@ -1,4 +1,6 @@
 
+"""HTTP endpoints for creating and managing split rules."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -33,6 +35,20 @@ async def create_split_rule_endpoint(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Create a split rule for the authenticated user.
+
+    Args:
+        data: Validated destination and allocation settings.
+        current_user: Authenticated application profile.
+        db: Database session used to persist the rule.
+
+    Returns:
+        The created split rule response.
+
+    Raises:
+        HTTPException: If the destination is invalid or an active rule already
+            exists for it.
+    """
     try:
         return await create_split_rule(
             db,
@@ -59,6 +75,15 @@ async def list_split_rules(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """List split rules owned by the authenticated user.
+
+    Args:
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The user's split rules in priority order.
+    """
     return await get_user_split_rules(db, current_user.id)
 
 
@@ -68,6 +93,19 @@ async def retrieve_split_rule(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Retrieve one split rule belonging to the current user.
+
+    Args:
+        rule_id: Identifier of the split rule.
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The matching split rule response.
+
+    Raises:
+        HTTPException: If the rule is absent or not user-owned.
+    """
     rule = await get_split_rule(db, rule_id, current_user.id)
 
     if rule is None:
@@ -86,6 +124,21 @@ async def edit_split_rule(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Update a user's split rule priority or activation state.
+
+    Args:
+        rule_id: Identifier of the rule to update.
+        data: Optional priority and activation updates.
+        current_user: Authenticated application profile.
+        db: Database session used for the update.
+
+    Returns:
+        The updated split rule response.
+
+    Raises:
+        HTTPException: If the rule is absent, its destination is invalid, or
+            the update conflicts with another active rule.
+    """
     try:
         rule = await update_split_rule(
             db,

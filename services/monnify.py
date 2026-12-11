@@ -1,3 +1,5 @@
+"""Monnify API client, response schemas, and webhook verification helpers."""
+
 import asyncio
 import os
 import time
@@ -23,21 +25,29 @@ MONNIFY_BASE_URL = os.getenv(
 
 
 class MonnifyError(Exception):
+    """Raised when a Monnify request or response cannot be processed."""
+
     pass
 
 
 class MonnifyAuthBody(BaseModel):
+    """Authentication token details returned by Monnify."""
+
     accessToken: str
     expiresIn: int
 
 
 class MonnifyAuthResponse(BaseModel):
+    """Top-level Monnify authentication response."""
+
     requestSuccessful: bool
     responseMessage: str
     responseBody: MonnifyAuthBody | None = None
 
 
 class ReservedBankAccount(BaseModel):
+    """Reserved account details for one bank."""
+
     bankCode: str | None = None
     bankName: str
     accountNumber: str
@@ -45,6 +55,8 @@ class ReservedBankAccount(BaseModel):
 
 
 class ReservedAccountBody(BaseModel):
+    """Reserved account information returned for a customer."""
+
     contractCode: str
     accountReference: str
     accountName: str
@@ -58,6 +70,8 @@ class ReservedAccountBody(BaseModel):
 
 
 class ReservedAccountResponse(BaseModel):
+    """Top-level Monnify reserved-account response."""
+
     requestSuccessful: bool
     responseMessage: str
     responseBody: ReservedAccountBody | None = None
@@ -69,6 +83,14 @@ _token_lock = asyncio.Lock()
 
 
 async def get_access_token() -> str:
+    """Return a cached Monnify access token or request a fresh one.
+
+    Returns:
+        A valid bearer token.
+
+    Raises:
+        MonnifyError: If credentials are missing or authentication fails.
+    """
     global _access_token, _token_expires_at
 
     if not MONNIFY_API_KEY or not MONNIFY_SECRET_KEY:
@@ -129,6 +151,22 @@ async def create_reserved_account(
     customer_name: str,
     bvn: str
 ) -> ReservedAccountBody:
+    """Request a reserved bank account for a customer.
+
+    Args:
+        account_reference: Client reference used to identify the reservation.
+        account_name: Name to associate with the reserved account.
+        customer_email: Customer email address.
+        customer_name: Customer's full name.
+        bvn: Customer's eleven-digit Bank Verification Number.
+
+    Returns:
+        The provider's reserved account details.
+
+    Raises:
+        MonnifyError: If configuration, BVN validation, communication, or
+            response validation fails.
+    """
 
     if not MONNIFY_CONTRACT_CODE:
         raise MonnifyError("Monnify contract code is not configured")
@@ -191,6 +229,15 @@ def verify_webhook_signature(
     payload: bytes,
     signature: str
 ) -> bool:
+    """Compare a webhook signature with the expected Monnify HMAC.
+
+    Args:
+        payload: Exact raw request body received from the provider.
+        signature: Signature supplied with the webhook request.
+
+    Returns:
+        ``True`` when the signature matches; otherwise ``False``.
+    """
     if not MONNIFY_SECRET_KEY or not signature:
         return False
 
@@ -210,6 +257,18 @@ async def validate_bank_account(
     account_number: str,
     bank_code: str
 ) -> dict:
+    """Ask Monnify to resolve a bank account number and bank code.
+
+    Args:
+        account_number: Destination account number.
+        bank_code: Monnify bank identifier.
+
+    Returns:
+        Provider account validation details.
+
+    Raises:
+        MonnifyError: If the request fails or the provider reports failure.
+    """
 
     token = await get_access_token()
 
@@ -252,6 +311,23 @@ async def initiate_single_transfer(
     account_number: str,
     account_name: str
 ) -> dict:
+    """Submit a single NGN transfer to Monnify.
+
+    Args:
+        amount_kobo: Positive transfer amount in kobo.
+        reference: Unique client transfer reference.
+        narration: Description sent with the transfer.
+        bank_code: Destination bank identifier.
+        account_number: Destination account number.
+        account_name: Destination account holder's name.
+
+    Returns:
+        Provider details for the initiated transfer.
+
+    Raises:
+        MonnifyError: If configuration, validation, transport, or provider
+            response handling fails.
+    """
 
     source_account = os.getenv("MONNIFY_DISBURSEMENT_ACCOUNT")
 
@@ -324,6 +400,18 @@ async def authorize_single_transfer(
     reference: str,
     authorization_code: str
 ) -> dict:
+    """Authorize a pending transfer with its provider authorization code.
+
+    Args:
+        reference: Reference of the pending transfer.
+        authorization_code: One-time authorization code from the provider.
+
+    Returns:
+        Provider details for the authorized transfer.
+
+    Raises:
+        MonnifyError: If the request fails or its outcome cannot be confirmed.
+    """
 
     token = await get_access_token()
 
@@ -365,6 +453,17 @@ async def authorize_single_transfer(
 
 
 async def get_single_transfer_status(reference: str) -> dict:
+    """Retrieve the provider's current state for a single transfer.
+
+    Args:
+        reference: Client or provider reference for the transfer.
+
+    Returns:
+        Provider transfer status details.
+
+    Raises:
+        MonnifyError: If the request fails or the provider returns no status.
+    """
 
     token = await get_access_token()
 

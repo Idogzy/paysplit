@@ -1,4 +1,6 @@
 
+"""Ledger account setup and automatic salary split execution."""
+
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -25,6 +27,16 @@ async def get_or_create_ledger_account(
     user_id: UUID,
     account_type: str
 ) -> LedgerAccount:
+    """Find a user's non-wallet ledger account or add it to the session.
+
+    Args:
+        db: Database session used for the lookup and potential insert.
+        user_id: Ledger account owner.
+        account_type: Account type to locate or create.
+
+    Returns:
+        The existing or newly added ledger account.
+    """
     result = await db.execute(
         select(LedgerAccount).where(
             LedgerAccount.user_id == user_id,
@@ -51,6 +63,23 @@ async def execute_salary_split(
     db: AsyncSession,
     salary_payment_id: UUID
 ) -> SplitExecution:
+    """Post salary collection and allocation entries for one payment.
+
+    The operation is idempotent per salary payment and creates beneficiary
+    transfers for allocations that require disbursement.
+
+    Args:
+        db: Database session used for the execution.
+        salary_payment_id: Confirmed payment to allocate.
+
+    Returns:
+        The existing or newly created split execution.
+
+    Raises:
+        ValueError: If the payment is missing or unconfirmed, its salary account
+            is unavailable, or required ledger data is missing.
+        Exception: Propagates database failures after transaction rollback.
+    """
 
     payment_result = await db.execute(
         select(SalaryPayment)
@@ -118,6 +147,8 @@ async def execute_salary_split(
         "provider_clearing"
     )
 
+    # Record the movement from provider clearing into the user's collection
+    # account before applying any individual split allocations.
     db.add_all([
         LedgerEntry(
             ledger_account_id=clearing_account.id,

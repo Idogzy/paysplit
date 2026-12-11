@@ -1,4 +1,6 @@
 
+"""Authentication dependency for validating Supabase bearer tokens."""
+
 import httpx
 
 from fastapi import Depends, HTTPException, status
@@ -13,6 +15,19 @@ bearer_scheme = HTTPBearer()
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)
 ) -> dict:
+    """Validate the request token with Supabase and return user identity data.
+
+    Args:
+        credentials: HTTP bearer credentials supplied with the request.
+
+    Returns:
+        A mapping containing the authenticated user ID and email-verification
+        state.
+
+    Raises:
+        HTTPException: If authentication is misconfigured, the token is
+            invalid, or the authentication service cannot be reached.
+    """
     if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

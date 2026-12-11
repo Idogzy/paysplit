@@ -1,4 +1,6 @@
 
+"""HTTP endpoint for retrieving the Nigerian bank directory."""
+
 from fastapi import APIRouter, HTTPException
 
 from schemas.bank import BankResponse, BanksListResponse
@@ -16,6 +18,14 @@ router = APIRouter(
 
 @router.get("/NG", response_model=BanksListResponse)
 async def get_banks() -> BanksListResponse:
+    """Return the Nigerian banks supported by the configured provider.
+
+    Returns:
+        A validated list of bank identifiers and names.
+
+    Raises:
+        HTTPException: If the upstream bank service cannot provide a result.
+    """
     try:
         result = await get_nigerian_banks()
 

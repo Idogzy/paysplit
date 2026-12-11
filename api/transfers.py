@@ -1,3 +1,5 @@
+"""HTTP endpoints for account validation and beneficiary transfers."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,11 +26,15 @@ router = APIRouter(
 
 
 class BankAccountValidationRequest(BaseModel):
+    """Validated bank account details for provider name resolution."""
+
     account_number: str = Field(pattern=r"^\d{10}$")
     bank_code: str = Field(min_length=1, max_length=20)
 
 
 class TransferAuthorizationRequest(BaseModel):
+    """Provider authorization code required to continue a pending transfer."""
+
     authorization_code: str = Field(min_length=4, max_length=20)
 
 
@@ -38,6 +44,17 @@ async def get_user_transfer(
     user_id: UUID,
     lock: bool = False
 ):
+    """Find a transfer through its owning split execution.
+
+    Args:
+        db: Database session used for the query.
+        transfer_id: Transfer identifier to retrieve.
+        user_id: Required owner of the associated execution.
+        lock: Whether to acquire a row lock for subsequent updates.
+
+    Returns:
+        The matching transfer, or ``None`` if absent or not user-owned.
+    """
     query = (
         select(Transfer)
         .join(
@@ -59,6 +76,12 @@ async def get_user_transfer(
 
 
 def save_provider_reference(transfer: Transfer, result: dict) -> None:
+    """Copy a provider transaction reference onto a transfer when present.
+
+    Args:
+        transfer: Transfer record to update.
+        result: Provider response that may contain ``transactionReference``.
+    """
     provider_reference = result.get("transactionReference")
 
     if provider_reference:
@@ -70,6 +93,18 @@ async def validate_beneficiary_account(
     data: BankAccountValidationRequest,
     current_user=Depends(get_current_user_profile)
 ):
+    """Resolve the submitted bank account with Monnify.
+
+    Args:
+        data: Validated account number and bank code.
+        current_user: Authenticated user requesting the lookup.
+
+    Returns:
+        The provider's account validation details.
+
+    Raises:
+        HTTPException: If Monnify cannot validate the account.
+    """
     try:
         return await validate_bank_account(
             data.account_number,
@@ -89,6 +124,20 @@ async def initiate_beneficiary_transfer(
     current_user=Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Submit an eligible pending beneficiary transfer to Monnify.
+
+    Args:
+        transfer_id: Transfer record to initiate.
+        current_user: Authenticated transfer owner.
+        db: Database session used to load and update transfer state.
+
+    Returns:
+        Submission status, transfer references, and authorization requirement.
+
+    Raises:
+        HTTPException: If the transfer or beneficiary is unavailable, has
+            already progressed, or Monnify cannot confirm the request.
+    """
     transfer = await get_user_transfer(
         db,
         transfer_id,
@@ -213,6 +262,21 @@ async def authorize_beneficiary_transfer(
     current_user=Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Submit an authorization code for a pending beneficiary transfer.
+
+    Args:
+        transfer_id: Transfer awaiting authorization.
+        data: Validated provider authorization code.
+        current_user: Authenticated transfer owner.
+        db: Database session used to update transfer state.
+
+    Returns:
+        The authorization submission and resulting local/provider statuses.
+
+    Raises:
+        HTTPException: If the transfer is absent, not awaiting authorization,
+            or Monnify cannot confirm the authorization request.
+    """
     transfer = await get_user_transfer(
         db,
         transfer_id,
@@ -279,6 +343,21 @@ async def reconcile_beneficiary_transfer(
     current_user=Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Retrieve provider status for an in-progress beneficiary transfer.
+
+    Args:
+        transfer_id: Transfer record to reconcile.
+        current_user: Authenticated transfer owner.
+        db: Database session used to read and update transfer state.
+
+    Returns:
+        The local and provider status details, or a message when reconciliation
+        is unnecessary.
+
+    Raises:
+        HTTPException: If the transfer is absent or Monnify cannot return its
+            current status.
+    """
     transfer = await get_user_transfer(
         db,
         transfer_id,

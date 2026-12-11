@@ -1,3 +1,5 @@
+"""Parsing and processing of incoming salary payment events."""
+
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -10,6 +12,17 @@ from services.split_executions import execute_salary_split
 
 
 def parse_paid_at(value: str) -> datetime:
+    """Parse a provider payment timestamp and ensure it is timezone-aware.
+
+    Args:
+        value: ISO-8601 or Monnify-formatted payment timestamp.
+
+    Returns:
+        The parsed timestamp, using UTC when no timezone is present.
+
+    Raises:
+        ValueError: If the input is missing or is not a supported date format.
+    """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Invalid payment date")
 
@@ -33,6 +46,22 @@ async def process_salary_payment(
     db: AsyncSession,
     event_data: dict
 ) -> str:
+    """Validate, persist, and split a successful Monnify salary payment.
+
+    Args:
+        db: Database session used for event and payment persistence.
+        event_data: Provider payload describing the received payment.
+
+    Returns:
+        ``"processed"`` for a newly recorded payment, ``"duplicate"`` for an
+        already recorded payment, or ``"ignored"`` for a non-paid event.
+
+    Raises:
+        ValueError: If required payment data is invalid, unsupported, or does
+            not identify exactly one active salary account.
+        Exception: Propagates unexpected persistence or split failures after
+            rolling back any active transaction.
+    """
 
     transaction_reference = event_data.get("transactionReference")
 

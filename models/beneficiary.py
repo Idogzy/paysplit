@@ -1,3 +1,5 @@
+"""Database model for a user's bank-transfer beneficiary."""
+
 import uuid
 from datetime import datetime
 
@@ -8,6 +10,8 @@ from core.database import Base
 
 
 class Beneficiary(Base):
+    """A user-owned bank account destination for split transfers."""
+
     __tablename__ = "beneficiaries"
 
     id: Mapped[uuid.UUID] = mapped_column(

@@ -1,3 +1,5 @@
+"""HTTP endpoints for creating, listing, and updating wallets."""
+
 from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
@@ -27,6 +29,16 @@ async def create_wallet_endpoint(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Create a wallet for the authenticated user.
+
+    Args:
+        data: Validated wallet name and currency.
+        current_user: Authenticated application profile.
+        db: Database session used to create the wallet and ledger account.
+
+    Returns:
+        The created wallet response.
+    """
     return await create_wallet(
         db,
         current_user.id,
@@ -40,6 +52,15 @@ async def list_wallets(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """List the authenticated user's wallets with their balances.
+
+    Args:
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The user's wallet responses.
+    """
     return await get_user_wallets(db, current_user.id)
 
 
@@ -50,6 +71,20 @@ async def edit_wallet(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Update an authenticated user's wallet fields.
+
+    Args:
+        wallet_id: Identifier of the wallet to update.
+        data: Optional name and activation state.
+        current_user: Authenticated application profile.
+        db: Database session used for the update.
+
+    Returns:
+        The updated wallet response.
+
+    Raises:
+        HTTPException: If the wallet is absent or not owned by the user.
+    """
     wallet = await update_wallet(
         db,
         wallet_id,
@@ -73,6 +108,19 @@ async def retrieve_wallet(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Retrieve one wallet and its balance for the authenticated user.
+
+    Args:
+        wallet_id: Identifier of the wallet to retrieve.
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The matching wallet response.
+
+    Raises:
+        HTTPException: If the wallet is absent or not owned by the user.
+    """
     wallet = await get_wallet(db, wallet_id, current_user.id)
 
     if wallet is None:

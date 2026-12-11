@@ -1,4 +1,6 @@
 
+"""SQLAlchemy engine, session factory, and declarative base configuration."""
+
 import os
 
 from dotenv import load_dotenv
@@ -29,10 +31,17 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 class Base(DeclarativeBase):
+    """Declarative base class shared by SQLAlchemy models."""
+
     pass
 
 
 async def test_database_connection():
+    """Execute a lightweight query to verify database connectivity.
+
+    Returns:
+        The scalar result of ``SELECT 1``.
+    """
     async with engine.connect() as connection:
         result = await connection.execute(text("SELECT 1"))
         return result.scalar_one()

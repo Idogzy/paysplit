@@ -1,3 +1,5 @@
+"""Database model for provider webhook events and processing state."""
+
 import uuid
 from datetime import datetime
 
@@ -9,6 +11,8 @@ from core.database import Base
 
 
 class ProviderEvent(Base):
+    """A provider event persisted for tracking and duplicate detection."""
+
     __tablename__ = "provider_events"
 
     id: Mapped[uuid.UUID] = mapped_column(

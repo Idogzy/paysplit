@@ -1,3 +1,5 @@
+"""Database model for a user's wallet or beneficiary allocation rule."""
+
 import uuid
 from datetime import datetime
 
@@ -20,6 +22,8 @@ from core.database import Base
 
 
 class SplitRule(Base):
+    """An ordered fixed-amount or percentage allocation instruction."""
+
     __tablename__ = "split_rules"
 
     __table_args__ = (

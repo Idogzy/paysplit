@@ -1,3 +1,5 @@
+"""HTTP endpoints for managing user-owned bank beneficiaries."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -35,6 +37,16 @@ async def add_beneficiary(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Create a beneficiary for the authenticated user.
+
+    Args:
+        data: Validated beneficiary and bank account details.
+        current_user: Authenticated application profile.
+        db: Database session used to persist the beneficiary.
+
+    Returns:
+        The created beneficiary response.
+    """
     return await create_beneficiary(
         db,
         current_user.id,
@@ -50,6 +62,15 @@ async def list_beneficiaries(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """List beneficiaries owned by the authenticated user.
+
+    Args:
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The user's beneficiaries ordered by creation time.
+    """
     return await get_user_beneficiaries(db, current_user.id)
 
 
@@ -62,6 +83,19 @@ async def retrieve_beneficiary(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Retrieve one beneficiary belonging to the authenticated user.
+
+    Args:
+        beneficiary_id: Identifier of the beneficiary to retrieve.
+        current_user: Authenticated application profile.
+        db: Database session used for the query.
+
+    Returns:
+        The matching beneficiary response.
+
+    Raises:
+        HTTPException: If the beneficiary is absent or not user-owned.
+    """
     beneficiary = await get_beneficiary(
         db,
         beneficiary_id,
@@ -87,6 +121,20 @@ async def edit_beneficiary(
     current_user: User = Depends(get_current_user_profile),
     db: AsyncSession = Depends(get_db)
 ):
+    """Change the activation state of a user's beneficiary.
+
+    Args:
+        beneficiary_id: Identifier of the beneficiary to update.
+        data: Validated update fields.
+        current_user: Authenticated application profile.
+        db: Database session used for the update.
+
+    Returns:
+        The updated beneficiary response.
+
+    Raises:
+        HTTPException: If the beneficiary is absent or not user-owned.
+    """
     beneficiary = await update_beneficiary(
         db,
         beneficiary_id,

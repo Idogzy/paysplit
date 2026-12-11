@@ -1,0 +1,1 @@
+"""FastAPI route package for the PaySplit HTTP API."""

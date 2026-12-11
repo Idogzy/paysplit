@@ -1,4 +1,6 @@
 
+"""Database model for a PaySplit user profile."""
+
 import uuid
 from datetime import datetime
 
@@ -9,6 +11,8 @@ from core.database import Base
 
 
 class User(Base):
+    """A user's application profile and verification state."""
+
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(

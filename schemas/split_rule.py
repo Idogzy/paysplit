@@ -1,3 +1,5 @@
+"""Request and response schemas for split allocation rules."""
+
 from datetime import datetime
 from uuid import UUID
 
@@ -5,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SplitRuleCreate(BaseModel):
+    """Validated destination and allocation settings for a new rule."""
+
     wallet_id: UUID | None = None
     beneficiary_id: UUID | None = None
     allocation_type: str
@@ -14,6 +18,15 @@ class SplitRuleCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_rule(self):
+        """Ensure the destination and allocation fields form one valid rule.
+
+        Returns:
+            This validated schema instance.
+
+        Raises:
+            ValueError: If the destination or allocation configuration is
+                inconsistent.
+        """
         if (self.wallet_id is None) == (self.beneficiary_id is None):
             raise ValueError("Select exactly one destination")
 
@@ -32,11 +45,15 @@ class SplitRuleCreate(BaseModel):
 
 
 class SplitRuleUpdate(BaseModel):
+    """Optional fields that may be changed on an existing split rule."""
+
     priority: int | None = Field(default=None, ge=1, le=10)
     is_active: bool | None = None
 
 
 class SplitRuleResponse(BaseModel):
+    """Public split rule details and current activation state."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
